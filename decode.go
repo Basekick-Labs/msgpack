@@ -428,7 +428,7 @@ func (d *Decoder) DecodeNil() error {
 
 func (d *Decoder) decodeNilValue(v reflect.Value) error {
 	err := d.DecodeNil()
-	if v.IsNil() {
+	if nilable(v.Kind()) && v.IsNil() {
 		return err
 	}
 	if v.Kind() == reflect.Ptr {

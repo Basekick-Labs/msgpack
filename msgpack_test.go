@@ -757,6 +757,31 @@ func TestPtrValueDecode(t *testing.T) {
 	require.Equal(t, *foo.Bar, bar2)
 }
 
+type valueDecoder struct{ N int }
+
+func (valueDecoder) DecodeMsgpack(*msgpack.Decoder) error { return nil }
+
+func TestDecodeNilIntoNonNilable(t *testing.T) {
+	type timeField struct{ F time.Time }
+	type customField struct{ F valueDecoder }
+
+	tests := []struct {
+		name string
+		out  interface{}
+		want interface{}
+	}{
+		{"time.Time", &timeField{F: time.Unix(1, 0)}, &timeField{}},
+		{"CustomDecoder", &customField{F: valueDecoder{N: 1}}, &customField{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := msgpack.Unmarshal([]byte("\x81\xa1F\xc0"), tt.out) // {"F": nil}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, tt.out)
+		})
+	}
+}
+
 // TestDecodeTypedMapSliceValuesAreIndependent is the regression test for #65.
 // decodeTypedMapValue hoists the key/value reflect.Value slots out of the
 // per-entry loop and zeroes them each iteration. Without the zeroing step,
