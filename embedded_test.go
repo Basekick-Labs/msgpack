@@ -73,3 +73,29 @@ func TestDecodeEmbeddedUnexported(t *testing.T) {
 		})
 	}
 }
+
+type embeddedInt int
+
+type embeddingUnexportedInt struct {
+	embeddedInt
+	X int
+}
+
+type embeddingUnexportedIntPtr struct {
+	*embeddedInt
+	X int
+}
+
+func TestDecodeEmbeddedUnexportedNonStruct(t *testing.T) {
+	// The encoder writes the field under its type name.
+	b, err := msgpack.Marshal(embeddingUnexportedInt{embeddedInt: 3, X: 1})
+	require.NoError(t, err)
+
+	var out embeddingUnexportedInt
+	require.NoError(t, msgpack.Unmarshal(b, &out))
+	require.Equal(t, embeddingUnexportedInt{X: 1}, out)
+
+	var outPtr embeddingUnexportedIntPtr
+	require.NoError(t, msgpack.Unmarshal(b, &outPtr))
+	require.Equal(t, embeddingUnexportedIntPtr{X: 1}, outPtr)
+}
