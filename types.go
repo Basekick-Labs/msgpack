@@ -117,6 +117,15 @@ func (f *field) EncodeValue(e *Encoder, strct reflect.Value) error {
 
 func (f *field) DecodeValue(d *Decoder, strct reflect.Value) error {
 	v := fieldByIndexAlloc(strct, f.index)
+	if v.Kind() == reflect.Ptr && v.IsNil() && !v.CanSet() {
+		// A nil pointer embedded through an unexported field cannot be
+		// allocated.  Accept a nil, which is what the encoder writes for
+		// it.
+		if d.hasNilCode() {
+			return d.DecodeNil()
+		}
+		return fmt.Errorf("msgpack: cannot set embedded pointer to unexported struct: %v", v.Type().Elem())
+	}
 	return f.decoder(d, v)
 }
 

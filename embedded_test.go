@@ -14,6 +14,30 @@ type embeddingUnexported struct {
 	X int
 }
 
+type embeddingUnexportedPtr struct {
+	*embeddedInner
+	X int
+}
+
+func TestDecodeEmbeddedUnexportedPtr(t *testing.T) {
+	// The encoder writes {"A": nil, "X": 2} for a nil pointer.
+	b, err := msgpack.Marshal(embeddingUnexportedPtr{X: 2})
+	require.NoError(t, err)
+	var out embeddingUnexportedPtr
+	require.NoError(t, msgpack.Unmarshal(b, &out))
+	require.Equal(t, embeddingUnexportedPtr{X: 2}, out)
+
+	b, err = msgpack.Marshal(map[string]interface{}{"A": 1})
+	require.NoError(t, err)
+	out = embeddingUnexportedPtr{}
+	require.EqualError(t, msgpack.Unmarshal(b, &out),
+		"msgpack: cannot set embedded pointer to unexported struct: msgpack_test.embeddedInner")
+
+	out = embeddingUnexportedPtr{embeddedInner: &embeddedInner{}}
+	require.NoError(t, msgpack.Unmarshal(b, &out))
+	require.Equal(t, 1, out.A)
+}
+
 func TestDecodeEmbeddedUnexported(t *testing.T) {
 	tests := []struct {
 		name string
