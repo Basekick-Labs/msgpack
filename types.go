@@ -117,6 +117,15 @@ func (f *field) EncodeValue(e *Encoder, strct reflect.Value) error {
 
 func (f *field) DecodeValue(d *Decoder, strct reflect.Value) error {
 	v := fieldByIndexAlloc(strct, f.index)
+	if v.Kind() == reflect.Ptr && v.IsNil() && !v.CanSet() && v.Type().Elem().Kind() == reflect.Struct {
+		// A nil pointer embedded through an unexported field cannot be
+		// allocated.  Accept a nil, which is what the encoder writes for
+		// it.
+		if d.hasNilCode() {
+			return d.DecodeNil()
+		}
+		return fmt.Errorf("msgpack: cannot set embedded pointer to unexported struct: %v", v.Type().Elem())
+	}
 	return f.decoder(d, v)
 }
 
@@ -244,6 +253,18 @@ func getFields(typ reflect.Type, fallbackTag string) *fields {
 		} else {
 			field.encoder = getEncoder(f.Type)
 			field.decoder = getDecoder(f.Type)
+		}
+
+		if t := f.Type; f.Anonymous && f.PkgPath != "" {
+			if t.Kind() == reflect.Ptr {
+				t = t.Elem()
+			}
+			if t.Kind() != reflect.Struct {
+				// reflect cannot set an embedded field of an unexported
+				// type, only the exported fields of a struct.  Skip it,
+				// as encoding/json does.
+				field.decoder = skipValue
+			}
 		}
 
 		if field.name == "" {
@@ -435,6 +456,10 @@ func fieldByIndexAlloc(v reflect.Value, index []int) reflect.Value {
 	}
 
 	return v
+}
+
+func skipValue(d *Decoder, _ reflect.Value) error {
+	return d.Skip()
 }
 
 func indirectNil(v reflect.Value) (reflect.Value, bool) {

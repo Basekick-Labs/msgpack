@@ -397,7 +397,9 @@ func decodeStructValue(d *Decoder, v reflect.Value) error {
 	}
 
 	if n <= 0 {
-		v.Set(reflect.Zero(v.Type()))
+		if v.CanSet() {
+			v.Set(reflect.Zero(v.Type()))
+		}
 		return nil
 	}
 
@@ -417,7 +419,11 @@ func decodeStructValue(d *Decoder, v reflect.Value) error {
 
 func (d *Decoder) decodeStruct(v reflect.Value, n int) error {
 	if n == -1 {
-		v.Set(reflect.Zero(v.Type()))
+		// An embedded struct of an unexported type cannot be set,
+		// only its exported fields.
+		if v.CanSet() {
+			v.Set(reflect.Zero(v.Type()))
+		}
 		return nil
 	}
 
